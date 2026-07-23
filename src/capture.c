@@ -4,6 +4,7 @@
 
 #include "../include/capture.h"
 #include "../include/hex_dump.h"
+#include "../include/ethernet.h"
 
 #define BUFFER_SIZE 65536
 
@@ -33,7 +34,7 @@ void start_packet_capture(int sockfd)
         printf("Packet Size : %ld bytes\n", packet_size);
         printf("=========================================\n");
 
-        print_hex_dump(buffer, (int)packet_size);
+        parse_ethernet_frame(buffer, (int)packet_size);
 
         printf("\n");
     }

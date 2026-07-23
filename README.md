@@ -2,149 +2,157 @@
 
 A minimal Linux Raw Socket packet sniffer written entirely in C.
 
-This project is being developed incrementally as a networking learning project.
-Each phase introduces one new networking concept while keeping previous code
-stable and understandable.
+This project is being built incrementally as a networking learning project. Every phase introduces one new networking concept while keeping the existing code stable, understandable, and well isolated.
+
+The goal is not to build a feature-rich sniffer immediately, but to understand how packets move from the Linux kernel to userspace and how network protocols are decoded layer by layer.
 
 ---
 
-# Phase
+# Current Phase
 
-Current Phase:
+**Phase 2 — Ethernet Frame Parsing**
 
-Phase 1 — Raw Packet Capture
-
-Status:
-
-Completed
+**Status:** 🚧 In Progress
 
 ---
 
 # Objective
 
-Create the smallest possible packet sniffer capable of capturing every Ethernet
-frame received by the operating system and printing the raw packet bytes as
-hexadecimal.
+Replace the hexadecimal packet dump with a real Ethernet frame parser.
 
-This phase intentionally avoids protocol parsing.
+Every captured frame is decoded manually by reading the Ethernet header directly from the received packet buffer.
 
-No Ethernet parsing.
+For every packet, the program prints:
 
-No IPv4 parsing.
+- Destination MAC Address
+- Source MAC Address
+- EtherType
 
-No TCP parsing.
-
-No UDP parsing.
-
-No filtering.
-
-The purpose is only to understand Linux Raw Sockets and packet acquisition.
+No external networking libraries are used for parsing.
 
 ---
 
 # Features
 
-✔ Linux Raw Socket
+## Phase 1
 
-✔ Receive packets using recvfrom()
+- ✔ Linux Raw Socket (`AF_PACKET`)
+- ✔ Receive packets using `recvfrom()`
+- ✔ Infinite capture loop
+- ✔ Graceful cleanup
+- ✔ Root / `CAP_NET_RAW` support
 
-✔ Print packets as hexadecimal
+## Phase 2
 
-✔ Infinite capture loop
-
-✔ Graceful socket cleanup
-
----
-
-# Current Architecture
-
-Application
-
-↓
-
-Raw Socket
-
-↓
-
-recvfrom()
-
-↓
-
-Packet Buffer
-
-↓
-
-Hex Dump Printer
-
-↓
-
-Terminal
+- ✔ Ethernet header parser
+- ✔ Manual byte parsing
+- ✔ Destination MAC extraction
+- ✔ Source MAC extraction
+- ✔ EtherType extraction
 
 ---
 
-# Folder Structure
+# Architecture
 
-include/
+```
+               Linux Kernel
+                     │
+              Raw Ethernet Frames
+                     │
+             AF_PACKET Raw Socket
+                     │
+               recvfrom()
+                     │
+             Packet Buffer (bytes)
+                     │
+          Ethernet Header Parser
+                     │
+     ┌───────────────┴───────────────┐
+     │                               │
+Destination MAC              Source MAC
+     │                               │
+     └───────────────┬───────────────┘
+                     │
+                 EtherType
+                     │
+               Terminal Output
+```
 
-Public headers.
+---
 
-src/
+# Project Structure
 
-Application source code.
-
-docs/
-
-Project documentation.
-
-examples/
-
-Example program output.
-
-build/
-
-Compiled binaries.
+```text
+raw-packet-sniffer/
+│
+├── build/
+│   └── sniffer
+│
+├── docs/
+│
+├── examples/
+│
+├── include/
+│   ├── capture.h
+│   ├── ethernet.h
+│   ├── hex_dump.h
+│   └── socket.h
+│
+├── src/
+│   ├── capture.c
+│   ├── ethernet.c
+│   ├── hex_dump.c
+│   ├── main.c
+│   └── socket.c
+│
+├── Makefile
+├── README.md
+└── .gitignore
+```
 
 ---
 
 # Components
 
-main.c
+## main.c
 
-Starts the application.
-
-Creates socket.
-
-Starts packet capture.
-
-Cleans resources.
+- Application entry point
+- Creates raw socket
+- Starts packet capture
+- Cleans resources
 
 ---
 
-socket.c
+## socket.c
 
-Creates Linux raw socket.
-
-Returns socket descriptor.
-
-Closes socket.
+- Creates Linux raw socket
+- Returns socket descriptor
+- Closes socket
 
 ---
 
-capture.c
+## capture.c
 
-Runs packet capture loop.
-
-Receives packets.
-
-Passes packet buffer to hex_dump().
+- Receives packets
+- Invokes Ethernet parser
+- Runs capture loop
 
 ---
 
-hex_dump.c
+## ethernet.c
 
-Formats packet bytes into hexadecimal.
+- Parses Ethernet header
+- Extracts destination MAC
+- Extracts source MAC
+- Extracts EtherType
 
-No protocol knowledge.
+---
+
+## hex_dump.c
+
+Legacy debugging utility from Phase 1.
+
+Still available for debugging but no longer used during normal packet processing.
 
 ---
 
@@ -158,7 +166,7 @@ make
 
 # Run
 
-Requires root privileges.
+Requires either root privileges or the `CAP_NET_RAW` capability.
 
 ```bash
 sudo ./build/sniffer
@@ -168,6 +176,7 @@ or
 
 ```bash
 sudo setcap cap_net_raw=eip ./build/sniffer
+
 ./build/sniffer
 ```
 
@@ -175,93 +184,79 @@ sudo setcap cap_net_raw=eip ./build/sniffer
 
 # Example Output
 
-```
-Packet (74 bytes)
+```text
+========================================
 
-ff ff ff ff ff ff
-5c 3a 45 ...
-08 00
-45 00 ...
+Destination : ff:ff:ff:ff:ff:ff
+Source      : 5c:3a:45:ab:12:90
+EtherType   : 0x0800
+
+========================================
 ```
 
 ---
 
 # Learning Goals
 
-Understand:
+This phase focuses on understanding:
 
-Linux Raw Sockets
-
-AF_PACKET
-
-SOCK_RAW
-
-recvfrom()
-
-Packet buffers
-
-Network interfaces
-
-Root privileges
-
-CAP_NET_RAW
+- Ethernet frame layout
+- Struct packing
+- Manual byte parsing
+- Network byte order
+- `ntohs()`
+- MAC address formatting
+- Ethernet II frame format
+- Bounds checking
 
 ---
 
-# What is NOT implemented
+# Implemented
 
-Ethernet frame parsing
-
-MAC addresses
-
-IPv4
-
-ARP
-
-TCP
-
-UDP
-
-ICMP
-
-Checksums
-
-Filtering
-
-Statistics
-
-Promiscuous mode
-
-Multithreading
-
-Logging
+- Raw sockets
+- Packet capture
+- Ethernet header parsing
+- MAC address extraction
+- EtherType decoding
 
 ---
 
-# Why?
+# Not Yet Implemented
 
-Each phase should introduce only one major networking concept.
-
-Keeping phases isolated makes debugging easier and provides a clear learning
-path.
+- IPv4 parsing
+- ARP parsing
+- IPv6 parsing
+- TCP parsing
+- UDP parsing
+- ICMP parsing
+- Checksums
+- Packet filtering
+- Statistics
+- Promiscuous mode
+- Multithreading
+- PCAP export
 
 ---
 
-# Next Phase
+# Roadmap
 
-Phase 2
+- ✅ Phase 1 — Raw Packet Capture
+- 🚧 Phase 2 — Ethernet Frame Parsing
+- ⬜ Phase 3 — IPv4 Parsing
+- ⬜ Phase 4 — TCP Parsing
+- ⬜ Phase 5 — UDP Parsing
+- ⬜ Phase 6 — ICMP Parsing
+- ⬜ Phase 7 — ARP Parsing
+- ⬜ Phase 8 — Packet Statistics
+- ⬜ Phase 9 — Basic Filtering
+- ⬜ Phase 10 — Promiscuous Mode
 
-Ethernet Frame Parsing
+---
 
-The packet buffer captured in Phase 1 will be decoded into:
+# Design Philosophy
 
-Destination MAC
-
-Source MAC
-
-EtherType
-
-Payload
-
-The packet capture subsystem will remain unchanged.
-Only protocol parsing will be added.
+- Learn one networking concept per phase.
+- Keep each phase independently understandable.
+- Parse protocols manually whenever practical.
+- Avoid unnecessary abstractions until the fundamentals are mastered.
+- Prefer readability over cleverness.
